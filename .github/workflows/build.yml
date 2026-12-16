@@ -1,0 +1,2610 @@
+name: Build Ali Sadeghi Trading Pro Pine Exact + Hide Main Chart
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate exact Pine-compatible Android project
+        run: |
+          mkdir -p .github/workflows
+          mkdir -p app/src/main/java/com/alisadeghi/tradingpro
+
+          cat << 'EOF' > .gitignore
+          .gradle/
+          build/
+          app/build/
+          local.properties
+          *.iml
+          .idea/
+          EOF
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  maven { url = uri("https://maven.aliyun.com/repository/public") }
+                  maven { url = uri("https://maven.aliyun.com/repository/google") }
+                  maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  maven { url = uri("https://maven.aliyun.com/repository/public") }
+                  maven { url = uri("https://maven.aliyun.com/repository/google") }
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "TradingPro"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.1.0" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.1.0" apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.alisadeghi.tradingpro"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.alisadeghi.tradingpro"
+                  minSdk = 24
+                  targetSdk = 35
+                  versionCode = 10
+                  versionName = "2.8-sync-axis-panel"
+              }
+
+              buildFeatures { compose = true }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+                  isCoreLibraryDesugaringEnabled = true
+              }
+
+              kotlinOptions { jvmTarget = "17" }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.foundation:foundation")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+              implementation("androidx.core:core-ktx:1.15.0")
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+              debugImplementation("androidx.compose.ui:ui-tooling")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+              <application
+                  android:allowBackup="true"
+                  android:label="Ali Sadeghi Trading Pro"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:usesCleartextTraffic="false"
+                  android:supportsRtl="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".AlertService"
+                      android:exported="false"
+                      android:foregroundServiceType="dataSync" />
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/Theme.kt
+          package com.alisadeghi.tradingpro
+
+          import androidx.compose.ui.graphics.Color
+
+          val Bg = Color(0xFF12151C)
+          val Panel = Color(0xFF1A1F29)
+          val Panel2 = Color(0xFF222836)
+          val Green = Color(0xFF22C55E)
+          val Red = Color(0xFFEF4444)
+          val Muted = Color(0xFF8B93A5)
+          val White = Color(0xFFF3F4F6)
+          val Amber = Color(0xFFFFC857)
+          val Blue = Color(0xFF4C8DFF)
+          val Violet = Color(0xFF9B7BFF)
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/Model.kt
+          package com.alisadeghi.tradingpro
+
+          import java.util.Locale
+
+          data class MarketCandle(
+              val time: Long,
+              val open: Double,
+              val high: Double,
+              val low: Double,
+              val close: Double,
+              val volume: Double,
+              val isOpen: Boolean
+          )
+
+          data class SymbolInfo(
+              val name: String,
+              val description: String,
+              val type: String,
+              val exchange: String,
+              val digits: Int,
+              val active: Boolean
+          )
+
+          enum class AssetGroup(val fa: String) {
+              ALL("همه"),
+              FOREX("فارکس"),
+              CRYPTO("کریپتو"),
+              METALS("طلا و فلز"),
+              INDEX("شاخص"),
+              COMMODITY("کالا"),
+              STOCK("سهام"),
+              OTHER("سایر")
+          }
+
+          object Formats {
+              fun price(v: Double, digits: Int): String =
+                  if (!v.isFinite()) "—" else String.format(Locale.US, "%." + digits + "f", v)
+
+              fun num(v: Double, decimals: Int = 2): String =
+                  if (!v.isFinite()) "—" else String.format(Locale.US, "%." + decimals + "f", v)
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/Prefs.kt
+          package com.alisadeghi.tradingpro
+
+          import android.content.Context
+          import android.content.SharedPreferences
+
+          object Prefs {
+              private lateinit var sp: SharedPreferences
+
+              fun init(c: Context) {
+                  if (!::sp.isInitialized) sp = c.getSharedPreferences("tradingpro", Context.MODE_PRIVATE)
+              }
+
+              var alertsEnabled: Boolean
+                  get() = sp.getBoolean("alerts", true)
+                  set(v) = sp.edit().putBoolean("alerts", v).apply()
+
+              var serviceEnabled: Boolean
+                  get() = sp.getBoolean("service", false)
+                  set(v) = sp.edit().putBoolean("service", v).apply()
+
+              var pollSeconds: Int
+                  get() = sp.getInt("poll", 60)
+                  set(v) = sp.edit().putInt("poll", v.coerceIn(20, 600)).apply()
+
+              var telegramToken: String
+                  get() = sp.getString("tg_token", "") ?: ""
+                  set(v) = sp.edit().putString("tg_token", v.trim()).apply()
+
+              var telegramChat: String
+                  get() = sp.getString("tg_chat", "") ?: ""
+                  set(v) = sp.edit().putString("tg_chat", v.trim()).apply()
+
+              var watchlist: Set<String>
+                  get() = sp.getStringSet("watch", null)?.toSet()
+                      ?: setOf("EURUSD", "GBPUSD", "XAUUSD", "BTCUSD", "ETHUSD")
+                  set(v) = sp.edit().putStringSet("watch", v).apply()
+
+              fun addWatch(name: String) { watchlist = watchlist + name }
+              fun removeWatch(name: String) { watchlist = watchlist - name }
+              fun isWatched(name: String): Boolean = watchlist.contains(name)
+
+              var alertTimeframes: Set<String>
+                  get() = sp.getStringSet("alert_tfs", null)?.toSet() ?: setOf("1m")
+                  set(v) = sp.edit().putStringSet("alert_tfs", v).apply()
+
+              private var disabledSymbolAlerts: Set<String>
+                  get() = sp.getStringSet("disabled_alerts", null)?.toSet() ?: emptySet()
+                  set(v) = sp.edit().putStringSet("disabled_alerts", v).apply()
+
+              fun isSymbolAlertEnabled(name: String): Boolean = !disabledSymbolAlerts.contains(name)
+              fun setSymbolAlertEnabled(name: String, enabled: Boolean) {
+                  disabledSymbolAlerts = if (enabled) disabledSymbolAlerts - name else disabledSymbolAlerts + name
+              }
+
+              fun symbolTimeframes(name: String): Set<String> {
+                  val raw = sp.getString("sym_tf_$name", null)
+                  if (raw.isNullOrBlank()) return alertTimeframes
+                  return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                      .ifEmpty { alertTimeframes }
+              }
+
+              fun setSymbolTimeframes(name: String, tfs: Set<String>) {
+                  if (tfs.isEmpty()) sp.edit().remove("sym_tf_$name").apply()
+                  else sp.edit().putString("sym_tf_$name", tfs.joinToString(",")).apply()
+              }
+
+              var indicator: IndicatorSettings
+                  get() {
+                      val ver = sp.getInt("ind_ver", 1)
+                      if (ver < 7) {
+                          val def = IndicatorSettings()
+                          sp.edit().putString("ind_settings", def.toJson()).putInt("ind_ver", 7).apply()
+                          return def
+                      }
+                      return IndicatorSettings.fromJson(sp.getString("ind_settings", null) ?: "")
+                  }
+                  set(v) = sp.edit().putString("ind_settings", v.toJson()).putInt("ind_ver", 7).apply()
+
+              fun history(context: Context): List<String> =
+                  (sp.getString("alert_history", "") ?: "").split("\n").filter { it.isNotBlank() }.reversed()
+
+              fun addHistory(context: Context, line: String) {
+                  val h = ((sp.getString("alert_history", "") ?: "").split("\n").filter { it.isNotBlank() } + line).takeLast(100)
+                  sp.edit().putString("alert_history", h.joinToString("\n")).apply()
+              }
+
+              fun clearHistory() = sp.edit().putString("alert_history", "").apply()
+
+              private fun seenKeys(): MutableSet<String> =
+                  (sp.getStringSet("seen", null) ?: emptySet()).toMutableSet()
+
+              fun claim(key: String): Boolean {
+                  val s = seenKeys()
+                  if (!s.add(key)) return false
+                  sp.edit().putStringSet("seen", s).apply()
+                  return true
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/SignalNotifications.kt
+          package com.alisadeghi.tradingpro
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.Context
+          import androidx.core.app.NotificationCompat
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.net.URLEncoder
+
+          object SignalNotifications {
+              private const val CH_ID = "signals"
+
+              fun ensureChannels(context: Context) {
+                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (android.os.Build.VERSION.SDK_INT >= 26) {
+                      val ch = NotificationChannel(CH_ID, "سیگنال‌های معاملاتی", NotificationManager.IMPORTANCE_HIGH).apply {
+                          description = "هشدار Buy/Sell اندیکاتور"
+                          enableVibration(true)
+                          setSound(
+                              android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                              android.media.AudioAttributes.Builder()
+                                  .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                                  .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                          )
+                      }
+                      manager.createNotificationChannel(ch)
+                  }
+              }
+
+              fun notifySignal(context: Context, symbol: String, timeframe: String, side: String, price: Double, digits: Int) {
+                  ensureChannels(context)
+                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  val title = if (side == "BUY") "▲ سیگنال خرید $symbol" else "▼ سیگنال فروش $symbol"
+                  val text = "$timeframe | قیمت: " + Formats.price(price, digits)
+                  val builder = if (android.os.Build.VERSION.SDK_INT >= 26)
+                      NotificationCompat.Builder(context, CH_ID)
+                  else
+                      NotificationCompat.Builder(context, "legacy")
+                  val notification: Notification = builder
+                      .setSmallIcon(android.R.drawable.ic_dialog_info)
+                      .setContentTitle(title)
+                      .setContentText(text)
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .build()
+                  manager.notify((symbol + timeframe + side).hashCode(), notification)
+              }
+
+              fun sendTelegram(token: String, chatId: String, text: String): Boolean {
+                  if (token.isBlank() || chatId.isBlank()) return false
+                  return runCatching {
+                      val u = URL("https://api.telegram.org/bot$token/sendMessage?chat_id=" +
+                          URLEncoder.encode(chatId, "UTF-8") + "&text=" + URLEncoder.encode(text, "UTF-8"))
+                      val conn = u.openConnection() as HttpURLConnection
+                      conn.connectTimeout = 8000
+                      conn.readTimeout = 8000
+                      val code = conn.responseCode
+                      conn.disconnect()
+                      code in 200..299
+                  }.getOrElse { false }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/BiquoteRepository.kt
+          package com.alisadeghi.tradingpro
+
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          object BiquoteRepository {
+
+              private const val BASE = "https://biquote.io/api"
+
+              private fun get(path: String): String {
+                  val conn = URL(BASE + path).openConnection() as HttpURLConnection
+                  conn.connectTimeout = 10000
+                  conn.readTimeout = 15000
+                  conn.setRequestProperty("Accept", "application/json")
+                  val code = conn.responseCode
+                  val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                  val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                  conn.disconnect()
+                  if (code !in 200..299) throw RuntimeException("HTTP $code: $text")
+                  return text
+              }
+
+              data class Quote(val symbol: String, val bid: Double, val ask: Double, val ts: Long)
+
+              suspend fun quote(symbol: String): Quote = withContext(Dispatchers.IO) {
+                  val o = JSONObject(get("/$symbol?allowStale=false"))
+                  Quote(
+                      symbol = o.getString("symbol"),
+                      bid = o.optDouble("bid", Double.NaN),
+                      ask = o.optDouble("ask", Double.NaN),
+                      ts = runCatching { java.time.Instant.parse(o.getString("timestamp")).toEpochMilli() }
+                          .getOrDefault(System.currentTimeMillis())
+                  )
+              }
+
+              suspend fun ohlc(symbol: String, interval: String, limit: Int = 500): List<MarketCandle> =
+                  withContext(Dispatchers.IO) {
+                      val arr = JSONObject(get("/$symbol/ohlc?interval=$interval&limit=$limit")).getJSONArray("bars")
+                      val out = mutableListOf<MarketCandle>()
+                      for (i in 0 until arr.length()) {
+                          val b = arr.getJSONObject(i)
+                          out.add(
+                              MarketCandle(
+                                  time = java.time.Instant.parse(b.getString("openTime")).toEpochMilli(),
+                                  open = b.getDouble("open"),
+                                  high = b.getDouble("high"),
+                                  low = b.getDouble("low"),
+                                  close = b.getDouble("close"),
+                                  volume = b.optDouble("volume", 0.0),
+                                  isOpen = b.optBoolean("isOpen", i == arr.length() - 1)
+                              )
+                          )
+                      }
+                      out
+                  }
+
+              suspend fun symbols(): List<SymbolInfo> = withContext(Dispatchers.IO) {
+                  val arr = JSONArray(get("/symbols"))
+                  val out = mutableListOf<SymbolInfo>()
+                  for (i in 0 until arr.length()) {
+                      val o = arr.getJSONObject(i)
+                      if (!o.optBoolean("isActive", true) || !o.optBoolean("hasData", true)) continue
+                      out.add(
+                          SymbolInfo(
+                              name = o.getString("name"),
+                              description = o.optString("description", o.getString("name")),
+                              type = o.optString("type", "Other"),
+                              exchange = o.optString("exchange", ""),
+                              digits = digitsFor(o.optString("type"), o.getString("name")),
+                              active = true
+                          )
+                      )
+                  }
+                  out.distinctBy { it.name }.sortedBy { it.name }
+              }
+
+              fun digitsFor(type: String, name: String): Int = when {
+                  type.equals("Crypto", true) -> if (name.endsWith("USDT") || name.endsWith("USD")) 2 else 6
+                  type.equals("Forex", true) && name.endsWith("JPY") -> 3
+                  type.equals("Forex", true) -> 5
+                  else -> 2
+              }
+
+              fun groupOf(s: SymbolInfo): AssetGroup = when {
+                  s.type.equals("Forex", true) -> AssetGroup.FOREX
+                  s.type.equals("Crypto", true) -> AssetGroup.CRYPTO
+                  s.type.contains("metal", true) || s.name.startsWith("XAU") || s.name.startsWith("XAG") -> AssetGroup.METALS
+                  s.type.equals("Index", true) -> AssetGroup.INDEX
+                  s.type.equals("Commodity", true) -> AssetGroup.COMMODITY
+                  s.type.equals("Stock", true) -> AssetGroup.STOCK
+                  else -> AssetGroup.OTHER
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/SymbolRepository.kt
+          package com.alisadeghi.tradingpro
+
+          import android.content.Context
+          import kotlinx.coroutines.runBlocking
+
+          object SymbolRepository {
+              @Volatile
+              private var cache: List<SymbolInfo>? = null
+
+              fun all(context: Context): List<SymbolInfo> {
+                  cache?.let { return it }
+                  val list = runCatching { runBlocking { BiquoteRepository.symbols() } }
+                      .getOrDefault(emptyList())
+                  if (list.isNotEmpty()) cache = list
+                  return list
+              }
+
+              suspend fun refresh(): List<SymbolInfo> {
+                  val list = BiquoteRepository.symbols()
+                  cache = list
+                  return list
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/IndicatorEngine.kt
+          package com.alisadeghi.tradingpro
+
+          import org.json.JSONObject
+          import java.util.Calendar
+          import java.util.Locale
+          import java.util.TimeZone
+          import kotlin.math.abs
+          import kotlin.math.max
+          import kotlin.math.min
+          import kotlin.math.sqrt
+
+          data class IndicatorSettings(
+              val showTrailBuy: Boolean = false,
+              val showTrailSell: Boolean = false,
+              val aBuy: Double = 2.0,
+              val cBuy: Int = 1,
+              val aSell: Double = 2.0,
+              val cSell: Int = 1,
+              val linReg: Boolean = true,
+              val linregLength: Int = 11,
+              val signalLength: Int = 7,
+              val smaSignal: Boolean = true,
+              val showZones: Boolean = true,
+              val longevityLength: Int = 5,
+              val showSR: Boolean = true,
+              val showDashboard: Boolean = true,
+              val macdFast: Int = 12,
+              val macdSlow: Int = 26,
+              val macdSignal: Int = 9,
+              val stochLength: Int = 14,
+              val stochK: Int = 3,
+              val stochD: Int = 3,
+              val rsiLength: Int = 14,
+              val volMaLen: Int = 20,
+              val hideMainCandles: Boolean = false
+          ) {
+              fun toJson(): String = JSONObject().apply {
+                  put("showTrailBuy", showTrailBuy)
+                  put("showTrailSell", showTrailSell)
+                  put("aBuy", aBuy)
+                  put("cBuy", cBuy)
+                  put("aSell", aSell)
+                  put("cSell", cSell)
+                  put("linReg", linReg)
+                  put("linregLength", linregLength)
+                  put("signalLength", signalLength)
+                  put("smaSignal", smaSignal)
+                  put("showZones", showZones)
+                  put("longevityLength", longevityLength)
+                  put("showSR", showSR)
+                  put("showDashboard", showDashboard)
+                  put("macdFast", macdFast)
+                  put("macdSlow", macdSlow)
+                  put("macdSignal", macdSignal)
+                  put("stochLength", stochLength)
+                  put("stochK", stochK)
+                  put("stochD", stochD)
+                  put("rsiLength", rsiLength)
+                  put("volMaLen", volMaLen)
+                  put("hideMainCandles", hideMainCandles)
+              }.toString()
+
+              companion object {
+                  fun fromJson(s: String): IndicatorSettings {
+                      if (s.isBlank()) return IndicatorSettings()
+                      return runCatching {
+                          val o = JSONObject(s)
+                          IndicatorSettings(
+                              showTrailBuy = o.optBoolean("showTrailBuy", false),
+                              showTrailSell = o.optBoolean("showTrailSell", false),
+                              aBuy = o.optDouble("aBuy", 2.0),
+                              cBuy = o.optInt("cBuy", 1),
+                              aSell = o.optDouble("aSell", 2.0),
+                              cSell = o.optInt("cSell", 1),
+                              linReg = o.optBoolean("linReg", true),
+                              linregLength = o.optInt("linregLength", 11),
+                              signalLength = o.optInt("signalLength", 7),
+                              smaSignal = o.optBoolean("smaSignal", true),
+                              showZones = o.optBoolean("showZones", true),
+                              longevityLength = o.optInt("longevityLength", 5),
+                              showSR = o.optBoolean("showSR", true),
+                              showDashboard = o.optBoolean("showDashboard", true),
+                              macdFast = o.optInt("macdFast", 12),
+                              macdSlow = o.optInt("macdSlow", 26),
+                              macdSignal = o.optInt("macdSignal", 9),
+                              stochLength = o.optInt("stochLength", 14),
+                              stochK = o.optInt("stochK", 3),
+                              stochD = o.optInt("stochD", 3),
+                              rsiLength = o.optInt("rsiLength", 14),
+                              volMaLen = o.optInt("volMaLen", 20),
+                              hideMainCandles = o.optBoolean("hideMainCandles", false)
+                          )
+                      }.getOrDefault(IndicatorSettings())
+                  }
+              }
+          }
+
+          data class IndicatorResult(
+              val candles: List<MarketCandle>,
+              val linregCandles: List<MarketCandle?>,
+              val signalLine: DoubleArray,
+              val buyTrail: DoubleArray,
+              val sellTrail: DoubleArray,
+              val buyMarkers: List<Int>,
+              val sellMarkers: List<Int>,
+              val zonesUpper: List<Triple<Int, Double, Double>>,
+              val zonesLower: List<Triple<Int, Double, Double>>,
+              val srLevels: List<Pair<String, Double>>,
+              val position: Int,
+              val positionState: IntArray,
+              val dashboard: String,
+              val buyConfirmed: BooleanArray,
+              val sellConfirmed: BooleanArray,
+              val trendMatrix: String,
+              val pricePositionBlock: String,
+              val tradeProgressBlock: String,
+              val volatilityPct: Double,
+              val volumeStr: String,
+              val vwapVsPrice: String,
+              val macdBiasStr: String,
+              val stochBiasStr: String,
+              val rsiStr: String,
+              val atrStateStr: String,
+              val atrTrailStr: String,
+              val panelText: String
+          ) {
+              fun isBuyOnLastBar(): Boolean = buyConfirmed.lastOrNull() == true
+              fun isSellOnLastBar(): Boolean = sellConfirmed.lastOrNull() == true
+          }
+
+          object IndicatorEngine {
+
+              private const val NA = Double.NaN
+
+              fun guessDigits(price: Double): Int = when {
+                  price >= 1000 -> 2
+                  price >= 100 -> 3
+                  price >= 10 -> 4
+                  price >= 1 -> 5
+                  else -> 6
+              }
+
+              private fun fin(v: Double): Boolean = v.isFinite()
+
+              private fun trueRange(high: DoubleArray, low: DoubleArray, close: DoubleArray): DoubleArray {
+                  val n = high.size
+                  val tr = DoubleArray(n) { NA }
+                  for (i in 0 until n) {
+                      tr[i] = if (i == 0) high[i] - low[i] else max(
+                          high[i] - low[i],
+                          max(abs(high[i] - close[i - 1]), abs(low[i] - close[i - 1]))
+                      )
+                  }
+                  return tr
+              }
+
+              private fun pineRma(src: DoubleArray, len: Int): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0 || n == 0) return out
+                  if (len == 1) {
+                      for (i in 0 until n) out[i] = src[i]
+                      return out
+                  }
+                  var sum = 0.0
+                  var valid = 0
+                  for (i in 0 until min(len, n)) {
+                      if (fin(src[i])) { sum += src[i]; valid++ }
+                  }
+                  if (n >= len && valid == len) out[len - 1] = sum / len
+                  val alpha = 1.0 / len
+                  for (i in len until n) {
+                      if (fin(src[i]) && fin(out[i - 1])) {
+                          out[i] = alpha * src[i] + (1.0 - alpha) * out[i - 1]
+                      }
+                  }
+                  return out
+              }
+
+              private fun pineAtr(high: DoubleArray, low: DoubleArray, close: DoubleArray, len: Int): DoubleArray {
+                  if (len <= 0) return DoubleArray(high.size) { NA }
+                  return pineRma(trueRange(high, low, close), len)
+              }
+
+              private fun pineSma(src: DoubleArray, len: Int): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0 || n == 0) return out
+                  var sum = 0.0
+                  var bad = 0
+                  for (i in 0 until n) {
+                      if (fin(src[i])) sum += src[i] else bad++
+                      if (i >= len) {
+                          if (fin(src[i - len])) sum -= src[i - len] else bad--
+                      }
+                      if (i >= len - 1 && bad == 0) out[i] = sum / len
+                  }
+                  return out
+              }
+
+              private fun pineEma(src: DoubleArray, len: Int): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0 || n == 0) return out
+                  if (len == 1) {
+                      for (i in 0 until n) out[i] = src[i]
+                      return out
+                  }
+                  val first = src.indexOfFirst { fin(it) }
+                  if (first < 0) return out
+                  val seedEnd = first + len - 1
+                  if (seedEnd >= n) return out
+                  var sum = 0.0
+                  for (i in first..seedEnd) {
+                      if (!fin(src[i])) return out
+                      sum += src[i]
+                  }
+                  var prev = sum / len
+                  out[seedEnd] = prev
+                  val alpha = 2.0 / (len + 1.0)
+                  for (i in (seedEnd + 1) until n) {
+                      if (!fin(src[i])) continue
+                      prev = alpha * src[i] + (1.0 - alpha) * prev
+                      out[i] = prev
+                  }
+                  return out
+              }
+
+              private fun pineHighest(src: DoubleArray, len: Int): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0) return out
+                  for (i in 0 until n) {
+                      var m = -Double.MAX_VALUE
+                      var any = false
+                      val from = max(0, i - len + 1)
+                      for (j in from..i) {
+                          if (fin(src[j])) { if (src[j] > m) m = src[j]; any = true }
+                      }
+                      if (any) out[i] = m
+                  }
+                  return out
+              }
+
+              private fun pineLowest(src: DoubleArray, len: Int): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0) return out
+                  for (i in 0 until n) {
+                      var m = Double.MAX_VALUE
+                      var any = false
+                      val from = max(0, i - len + 1)
+                      for (j in from..i) {
+                          if (fin(src[j])) { if (src[j] < m) m = src[j]; any = true }
+                      }
+                      if (any) out[i] = m
+                  }
+                  return out
+              }
+
+              private fun pineStdev(src: DoubleArray, len: Int): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0) return out
+                  for (i in (len - 1) until n) {
+                      var sum = 0.0
+                      var ok = true
+                      for (j in (i - len + 1)..i) {
+                          if (!fin(src[j])) { ok = false; break }
+                          sum += src[j]
+                      }
+                      if (!ok) continue
+                      val mean = sum / len
+                      var sq = 0.0
+                      for (j in (i - len + 1)..i) {
+                          val d = src[j] - mean
+                          sq += d * d
+                      }
+                      out[i] = sqrt(sq / len)
+                  }
+                  return out
+              }
+
+              private fun pineLinreg(src: DoubleArray, len: Int, offset: Int = 0): DoubleArray {
+                  val n = src.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 1 || n < len) return out
+                  val meanX = (len - 1) / 2.0
+                  var sumXX = 0.0
+                  for (x in 0 until len) {
+                      val dx = x - meanX
+                      sumXX += dx * dx
+                  }
+                  for (i in (len - 1) until n) {
+                      var sumY = 0.0
+                      var ok = true
+                      for (x in 0 until len) {
+                          val y = src[i - len + 1 + x]
+                          if (!fin(y)) { ok = false; break }
+                          sumY += y
+                      }
+                      if (!ok) continue
+                      val meanY = sumY / len
+                      var sumXY = 0.0
+                      for (x in 0 until len) {
+                          val y = src[i - len + 1 + x]
+                          sumXY += (x - meanX) * (y - meanY)
+                      }
+                      val slope = if (sumXX == 0.0) 0.0 else sumXY / sumXX
+                      val intercept = meanY - slope * meanX
+                      val evalX = (len - 1 + offset).toDouble()
+                      out[i] = intercept + slope * evalX
+                  }
+                  return out
+              }
+
+              private fun pineRsi(closes: DoubleArray, len: Int): DoubleArray {
+                  val n = closes.size
+                  val out = DoubleArray(n) { NA }
+                  if (len <= 0 || n <= len) return out
+                  var gain = 0.0
+                  var loss = 0.0
+                  for (i in 1..len) {
+                      val d = closes[i] - closes[i - 1]
+                      if (d >= 0) gain += d else loss -= d
+                  }
+                  var avgGain = gain / len
+                  var avgLoss = loss / len
+                  out[len] = if (avgLoss == 0.0) 100.0 else 100.0 - (100.0 / (1.0 + avgGain / avgLoss))
+                  for (i in (len + 1) until n) {
+                      val d = closes[i] - closes[i - 1]
+                      val g = if (d > 0) d else 0.0
+                      val l = if (d < 0) -d else 0.0
+                      avgGain = (avgGain * (len - 1) + g) / len
+                      avgLoss = (avgLoss * (len - 1) + l) / len
+                      out[i] = if (avgLoss == 0.0) 100.0 else 100.0 - (100.0 / (1.0 + avgGain / avgLoss))
+                  }
+                  return out
+              }
+
+              private fun pineStochRaw(high: DoubleArray, low: DoubleArray, close: DoubleArray, len: Int): DoubleArray {
+                  val n = close.size
+                  val out = DoubleArray(n) { NA }
+                  for (i in (len - 1) until n) {
+                      var hh = -Double.MAX_VALUE
+                      var ll = Double.MAX_VALUE
+                      var ok = true
+                      for (j in (i - len + 1)..i) {
+                          if (!fin(high[j]) || !fin(low[j])) { ok = false; break }
+                          if (high[j] > hh) hh = high[j]
+                          if (low[j] < ll) ll = low[j]
+                      }
+                      if (!ok) continue
+                      val denom = hh - ll
+                      out[i] = if (abs(denom) < 1e-12) 0.0 else 100.0 * (close[i] - ll) / denom
+                  }
+                  return out
+              }
+
+              private fun pineVwap(closes: DoubleArray, volumes: DoubleArray, times: LongArray): DoubleArray {
+                  val n = closes.size
+                  val out = DoubleArray(n) { NA }
+                  val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                  var curDay = -1
+                  var sumPV = 0.0
+                  var sumV = 0.0
+                  for (i in 0 until n) {
+                      cal.timeInMillis = times[i]
+                      val day = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+                      if (day != curDay) {
+                          curDay = day
+                          sumPV = 0.0
+                          sumV = 0.0
+                      }
+                      val v = if (fin(volumes[i]) && volumes[i] > 0.0) volumes[i] else 1.0
+                      sumPV += closes[i] * v
+                      sumV += v
+                      out[i] = if (sumV > 0.0) sumPV / sumV else closes[i]
+                  }
+                  return out
+              }
+
+              fun trendOfCloses(closes: DoubleArray): String {
+                  if (closes.size < 30) return "FLAT"
+                  val e20 = pineEma(closes, 20).lastOrNull() ?: NA
+                  val e50 = pineEma(closes, 50).lastOrNull() ?: NA
+                  val c = closes.last()
+                  return if (fin(e20) && fin(e50)) {
+                      if (c > e20 && e20 > e50) "BULL"
+                      else if (c < e20 && e20 < e50) "BEAR"
+                      else "FLAT"
+                  } else "FLAT"
+              }
+
+              fun compute(
+                  candles: List<MarketCandle>,
+                  settings: IndicatorSettings,
+                  dailyCandles: List<MarketCandle> = emptyList(),
+                  trendMap: Map<String, String> = emptyMap(),
+                  digits: Int = 2
+              ): IndicatorResult {
+                  val n = candles.size
+                  val opens = DoubleArray(n) { candles[it].open }
+                  val highs = DoubleArray(n) { candles[it].high }
+                  val lows = DoubleArray(n) { candles[it].low }
+                  val closes = DoubleArray(n) { candles[it].close }
+                  val vols = DoubleArray(n) { candles[it].volume }
+                  val times = LongArray(n) { candles[it].time }
+
+                  val buyEnabled = settings.cBuy > 0 && settings.aBuy > 0.0
+                  val sellEnabled = settings.cSell > 0 && settings.aSell > 0.0
+
+                  val emaBuy = closes.copyOf()
+                  val emaSell = closes.copyOf()
+
+                  val atrBuy = if (buyEnabled) pineAtr(highs, lows, closes, settings.cBuy) else DoubleArray(n) { NA }
+                  val atrSell = if (sellEnabled) pineAtr(highs, lows, closes, settings.cSell) else DoubleArray(n) { NA }
+
+                  val trailBuy = DoubleArray(n) { NA }
+                  val trailSell = DoubleArray(n) { NA }
+
+                  var prevTrailBuy = NA
+                  var prevTrailSell = NA
+                  for (i in 0 until n) {
+                      val src = closes[i]
+                      val srcPrev = if (i > 0) closes[i - 1] else NA
+
+                      if (buyEnabled && fin(atrBuy[i])) {
+                          val nLoss = settings.aBuy * atrBuy[i]
+                          val tr = if (!fin(prevTrailBuy)) {
+                              src - nLoss
+                          } else {
+                              if (src > prevTrailBuy && fin(srcPrev) && srcPrev > prevTrailBuy) {
+                                  max(prevTrailBuy, src - nLoss)
+                              } else if (src < prevTrailBuy && fin(srcPrev) && srcPrev < prevTrailBuy) {
+                                  min(prevTrailBuy, src + nLoss)
+                              } else {
+                                  if (src > prevTrailBuy) src - nLoss else src + nLoss
+                              }
+                          }
+                          trailBuy[i] = tr
+                          prevTrailBuy = tr
+                      }
+
+                      if (sellEnabled && fin(atrSell[i])) {
+                          val nLoss = settings.aSell * atrSell[i]
+                          val tr = if (!fin(prevTrailSell)) {
+                              src + nLoss
+                          } else {
+                              if (src > prevTrailSell && fin(srcPrev) && srcPrev > prevTrailSell) {
+                                  max(prevTrailSell, src - nLoss)
+                              } else if (src < prevTrailSell && fin(srcPrev) && srcPrev < prevTrailSell) {
+                                  min(prevTrailSell, src + nLoss)
+                              } else {
+                                  if (src > prevTrailSell) src - nLoss else src + nLoss
+                              }
+                          }
+                          trailSell[i] = tr
+                          prevTrailSell = tr
+                      }
+                  }
+
+                  val buyMarkers = mutableListOf<Int>()
+                  val sellMarkers = mutableListOf<Int>()
+                  val buyConfirmed = BooleanArray(n) { false }
+                  val sellConfirmed = BooleanArray(n) { false }
+                  val posStateArr = IntArray(n) { 0 }
+                  var posState = 0
+
+                  for (i in 0 until n) {
+                      if (i > 0) {
+                          val eb = emaBuy[i]
+                          val ebPrev = emaBuy[i - 1]
+                          val tb = trailBuy[i]
+                          val tbPrev = trailBuy[i - 1]
+                          val es = emaSell[i]
+                          val esPrev = emaSell[i - 1]
+                          val ts = trailSell[i]
+                          val tsPrev = trailSell[i - 1]
+
+                          val aboveBuyCross = fin(eb) && fin(tb) && fin(ebPrev) && fin(tbPrev) &&
+                                  eb > tb && ebPrev <= tbPrev
+                          val belowSellCross = fin(ts) && fin(es) && fin(tsPrev) && fin(esPrev) &&
+                                  ts > es && tsPrev <= esPrev
+
+                          val aboveBuy = buyEnabled && aboveBuyCross
+                          val buySignalRaw = buyEnabled && fin(trailBuy[i]) && (closes[i] > trailBuy[i]) && aboveBuy
+
+                          val belowSell = sellEnabled && belowSellCross
+                          val sellSignalRaw = sellEnabled && fin(trailSell[i]) && (closes[i] < trailSell[i]) && belowSell
+
+                          val buySignalConfirmed = buyEnabled && buySignalRaw && posState <= 0
+                          val sellSignalConfirmed = sellEnabled && sellSignalRaw && posState >= 0
+
+                          if (buySignalRaw) buyMarkers.add(i)
+                          if (sellSignalRaw) sellMarkers.add(i)
+                          if (buySignalConfirmed) buyConfirmed[i] = true
+                          if (sellSignalConfirmed) sellConfirmed[i] = true
+
+                          if (buySignalConfirmed) posState = 1
+                          else if (sellSignalConfirmed) posState = -1
+                      }
+                      posStateArr[i] = posState
+                  }
+
+                  val linregCandles = MutableList<MarketCandle?>(n) { null }
+                  val _bopen = if (settings.linReg) pineLinreg(opens, settings.linregLength, 0) else opens
+                  val _bhigh = if (settings.linReg) pineLinreg(highs, settings.linregLength, 0) else highs
+                  val _blow = if (settings.linReg) pineLinreg(lows, settings.linregLength, 0) else lows
+                  val _bclose = if (settings.linReg) pineLinreg(closes, settings.linregLength, 0) else closes
+
+                  for (i in 0 until n) {
+                      if (fin(_bopen[i]) && fin(_bhigh[i]) && fin(_blow[i]) && fin(_bclose[i])) {
+                          linregCandles[i] = MarketCandle(
+                              time = candles[i].time,
+                              open = _bopen[i],
+                              high = _bhigh[i],
+                              low = _blow[i],
+                              close = _bclose[i],
+                              volume = candles[i].volume,
+                              isOpen = false
+                          )
+                      }
+                  }
+
+                  val sigLen = max(1, settings.signalLength)
+                  val signalLine = if (settings.smaSignal) pineSma(_bclose, sigLen) else pineEma(_bclose, sigLen)
+
+                  val zonesUpper = mutableListOf<Triple<Int, Double, Double>>()
+                  val zonesLower = mutableListOf<Triple<Int, Double, Double>>()
+                  val lenZ = max(1, settings.longevityLength)
+                  val hArr = pineHighest(highs, lenZ)
+                  val lArr = pineLowest(lows, lenZ)
+                  val atr20 = pineAtr(highs, lows, closes, 20)
+
+                  data class ZoneLevel(val top: Double, val bot: Double, val start: Int)
+                  val upper = mutableListOf<ZoneLevel>()
+                  val lower = mutableListOf<ZoneLevel>()
+
+                  for (i in 1 until n) {
+                      val halfATR = if (fin(atr20[i])) atr20[i] * 0.5 else NA
+                      val highPivot = fin(hArr[i - 1]) && fin(hArr[i]) && highs[i - 1] == hArr[i - 1] && highs[i] < hArr[i]
+                      val lowPivot = fin(lArr[i - 1]) && fin(lArr[i]) && lows[i - 1] == lArr[i - 1] && lows[i] > lArr[i]
+
+                      if (fin(halfATR)) {
+                          if (highPivot) {
+                              upper.add(ZoneLevel(highs[i], highs[i] - halfATR, i - 1))
+                              if (upper.size > 10) upper.removeAt(0)
+                          }
+                          if (lowPivot) {
+                              lower.add(ZoneLevel(lows[i] + halfATR, lows[i], i - 1))
+                              if (lower.size > 10) lower.removeAt(0)
+                          }
+                      }
+
+                      val itUp = upper.iterator()
+                      while (itUp.hasNext()) {
+                          val z = itUp.next()
+                          if (highs[i] > z.top && i > z.start) itUp.remove()
+                      }
+                      val itLo = lower.iterator()
+                      while (itLo.hasNext()) {
+                          val z = itLo.next()
+                          if (lows[i] < z.bot && i > z.start) itLo.remove()
+                      }
+                  }
+                  upper.forEach { zonesUpper.add(Triple(it.start, it.top, it.bot)) }
+                  lower.forEach { zonesLower.add(Triple(it.start, it.top, it.bot)) }
+
+                  val srLevels = mutableListOf<Pair<String, Double>>()
+                  val srLens = listOf(1000, 750, 500, 250, 100, 50, 10)
+                  for ((idx, L) in srLens.withIndex()) {
+                      val from = max(0, n - L)
+                      if (n > 0) {
+                          var hh = -Double.MAX_VALUE
+                          var ll = Double.MAX_VALUE
+                          for (j in from until n) {
+                              if (highs[j] > hh) hh = highs[j]
+                              if (lows[j] < ll) ll = lows[j]
+                          }
+                          if (fin(hh)) srLevels.add("R${idx + 1}" to hh)
+                          if (fin(ll)) srLevels.add("S${idx + 1}" to ll)
+                      }
+                  }
+
+                  val lastPos = posState
+                  val rsiVal = pineRsi(closes, settings.rsiLength).lastOrNull() ?: NA
+                  val stochRaw = pineStochRaw(highs, lows, closes, settings.stochLength)
+                  val kArr = pineSma(stochRaw, settings.stochK)
+                  val dArr = pineSma(kArr, settings.stochD)
+                  val kVal = kArr.lastOrNull() ?: NA
+                  val dVal = dArr.lastOrNull() ?: NA
+                  val stochPos = if (fin(kVal) && fin(dVal)) (if (kVal > dVal) "🟢 Up" else "🔴 Down") else "—"
+                  val stochState = "$stochPos but " + (when {
+                      !fin(kVal) -> "—"
+                      kVal > 80.0 -> "Overbought"
+                      kVal < 20.0 -> "Oversold"
+                      else -> "Neutral"
+                  })
+
+                  val macdFastLine = pineEma(closes, settings.macdFast)
+                  val macdSlowLine = pineEma(closes, settings.macdSlow)
+                  val macdLine = DoubleArray(n) { i ->
+                      if (fin(macdFastLine[i]) && fin(macdSlowLine[i])) macdFastLine[i] - macdSlowLine[i] else NA
+                  }
+                  val macdSigLine = pineEma(macdLine, settings.macdSignal)
+                  val macdLast = macdLine.lastOrNull() ?: NA
+                  val macdSigLast = macdSigLine.lastOrNull() ?: NA
+                  val macdBias = if (fin(macdLast) && fin(macdSigLast)) {
+                      if (macdLast > macdSigLast) "🟢 Bullish" else "🔴 Bearish"
+                  } else "—"
+
+                  val atr14 = pineAtr(highs, lows, closes, 14)
+                  val atrSma20 = pineSma(atr14, 20)
+                  val atrStd20 = pineStdev(atr14, 20)
+                  val atrNow = atr14.lastOrNull() ?: NA
+                  val atrSmaVal = atrSma20.lastOrNull() ?: NA
+                  val atrStdVal = atrStd20.lastOrNull() ?: NA
+                  val volCalc = if (fin(atrNow) && fin(atrSmaVal) && fin(atrStdVal)) {
+                      val top = atrSmaVal + 2.0 * atrStdVal
+                      val bot = atrSmaVal - 2.0 * atrStdVal
+                      val pct = 30.0 + 40.0 * ((atrNow - bot) / max(1e-10, top - bot))
+                      pct.coerceIn(0.0, 100.0)
+                  } else 50.0
+
+                  val volMA = pineSma(vols, settings.volMaLen).lastOrNull() ?: NA
+                  val volNow = vols.lastOrNull() ?: 0.0
+                  val volBias = if (fin(volMA) && volMA > 0.0) {
+                      if (volNow > volMA) "🟢 Above Avg" else if (volNow < volMA) "🔴 Below Avg" else "— Avg"
+                  } else "— Avg"
+
+                  val vwapArr = pineVwap(closes, vols, times)
+                  val vwapVal = vwapArr.lastOrNull() ?: NA
+                  val lastClose = closes.lastOrNull() ?: NA
+                  val vwapPos = if (fin(vwapVal)) {
+                      if (lastClose > vwapVal) "🟢 Price Above" else "🔴 Price Below"
+                  } else "—"
+
+                  val atrHiLo = if (fin(atrNow) && fin(atrSmaVal)) {
+                      if (atrNow > atrSmaVal * 1.20) "🟢 High"
+                      else if (atrNow < atrSmaVal * 0.80) "🔴 Low"
+                      else "— Mid"
+                  } else "—"
+
+                  val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                  fun dayId(t: Long): Int {
+                      cal.timeInMillis = t
+                      return cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+                  }
+                  val lastDay = if (n > 0) dayId(times[n - 1]) else 0
+                  var todayO = NA
+                  var todayH = NA
+                  var todayL = NA
+                  var todayC = NA
+                  for (i in 0 until n) {
+                      if (dayId(times[i]) == lastDay) {
+                          if (!fin(todayO)) todayO = opens[i]
+                          todayH = if (!fin(todayH)) highs[i] else max(todayH, highs[i])
+                          todayL = if (!fin(todayL)) lows[i] else min(todayL, lows[i])
+                          todayC = closes[i]
+                      }
+                  }
+                  val todayDir = if (fin(todayC) && fin(todayO)) {
+                      if (todayC > todayO) "🟢↑" else if (todayC < todayO) "🔴↓" else "➖"
+                  } else "➖"
+                  val todayRangePerc = if (fin(todayH) && fin(todayL) && abs(todayL) > 1e-10) {
+                      (todayH - todayL) / abs(todayL) * 100.0
+                  } else 0.0
+
+                  var yestH = NA
+                  var yestL = NA
+                  if (dailyCandles.size >= 2) {
+                      val prev = dailyCandles[dailyCandles.size - 2]
+                      if (fin(prev.high) && fin(prev.low)) {
+                          yestH = prev.high
+                          yestL = prev.low
+                      }
+                      val lastD = dailyCandles.last()
+                      if (fin(lastD.high) && fin(lastD.low)) {
+                          todayH = lastD.high
+                          todayL = lastD.low
+                      }
+                  } else if (n > 0) {
+                      val yesterdayDay = run {
+                          cal.timeInMillis = times[n - 1]
+                          cal.add(Calendar.DAY_OF_YEAR, -1)
+                          cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+                      }
+                      for (i in 0 until n) {
+                          if (dayId(times[i]) == yesterdayDay) {
+                              yestH = if (!fin(yestH)) highs[i] else max(yestH, highs[i])
+                              yestL = if (!fin(yestL)) lows[i] else min(yestL, lows[i])
+                          }
+                      }
+                  }
+
+                  val yesterdayRangeStr = if (fin(yestH) && fin(yestL) && fin(todayH) && fin(todayL)) {
+                      val lastRange = todayH - todayL
+                      val yRange = yestH - yestL
+                      if (lastRange > 1e-10) String.format(Locale.US, "%.2f", (yRange / lastRange) * 100.0) else "0.00"
+                  } else "—"
+
+                  val openBarsCount = candles.count { it.isOpen }.coerceAtLeast(1)
+                  val openDisplay = "0 D ($openBarsCount bars)"
+
+                  fun dot(t: String): String = when (t) {
+                      "BULL" -> "🟢 BULL"
+                      "BEAR" -> "🔴 BEAR"
+                      else -> "➖ FLAT"
+                  }
+
+                  val currentTrend = trendOfCloses(closes)
+                  val trendMatrix = buildString {
+                      append("📈 TREND Overall timeframes\n")
+                      append("━━━━━━━━━━━━━━━━━\n")
+                      append("1m  | ${dot(trendMap["1m"] ?: currentTrend)}   2h  | ${dot(trendMap["2h"] ?: trendMap["1h"] ?: currentTrend)}\n")
+                      append("5m  | ${dot(trendMap["5m"] ?: currentTrend)}   4h  | ${dot(trendMap["4h"] ?: currentTrend)}\n")
+                      append("15m | ${dot(trendMap["15m"] ?: currentTrend)}   1D  | ${dot(trendMap["1d"] ?: currentTrend)}\n")
+                      append("30m | ${dot(trendMap["30m"] ?: currentTrend)}   1W  | ${dot(trendMap["1w"] ?: "FLAT")}\n")
+                      append("1h  | ${dot(trendMap["1h"] ?: currentTrend)}   1M  | ${dot(trendMap["1M"] ?: "FLAT")}\n")
+                  }
+
+                  val pricePositionBlock = buildString {
+                      append("💰 PRICE POSITION\n")
+                      append("━━━━━━━━━━━━━━━━━\n")
+                      append("Today's Range %  | ").append(todayDir).append(" ").append(String.format(Locale.US, "%.2f", todayRangePerc)).append("\n")
+                      append("Yesterday's Range % | 🔴 ").append(yesterdayRangeStr).append("\n")
+                      append("Yesterday's High | ").append(if (fin(yestH)) Formats.price(yestH, digits) else "—").append("\n")
+                      append("Yesterday's Low  | ").append(if (fin(yestL)) Formats.price(yestL, digits) else "—").append("\n")
+                      append("0 D (4 bars)        | ").append(openDisplay).append("\n")
+                  }
+
+                  val atrTpStr = when {
+                      lastPos == 1 && buyEnabled && fin(trailBuy.lastOrNull() ?: NA) -> String.format(Locale.US, "%.5f", trailBuy.last())
+                      lastPos == -1 && sellEnabled && fin(trailSell.lastOrNull() ?: NA) -> String.format(Locale.US, "%.5f", trailSell.last())
+                      else -> "—"
+                  }
+                  val atrTpSide = when (lastPos) {
+                      1 -> " (BUY)"
+                      -1 -> " (SELL)"
+                      else -> ""
+                  }
+
+                  val tradeProgressBlock = buildString {
+                      append("📊 ACTUAL IN TRADE PROGRESSION\n")
+                      append("━━━━━━━━━━━━━━━━━\n")
+                      append("ATR state        | ").append(atrHiLo).append(" (").append(String.format(Locale.US, "%.3f", atrNow)).append(")\n")
+                      append("ATR Trailing stop").append(atrTpSide).append(" | ").append(atrTpStr)
+                  }
+
+                  val dashboard = buildString {
+                      append("📊 MARKET STATUS\n")
+                      append("━━━━━━━━━━━━━━━━━\n")
+                      append("Volatility       | ").append(String.format(Locale.US, "%.2f", volCalc)).append("%\n")
+                      append("Volume           | ").append(String.format(Locale.US, "%.2f", volNow)).append(" (").append(volBias).append(")\n")
+                      append("VWAP vs Price    | ").append(vwapPos).append("\n")
+                      append("MACD Bias        | ").append(macdBias).append("\n")
+                      append("Stoch Bias       | ").append(stochState).append("\n")
+                      append("RSI              | ").append(String.format(Locale.US, "%.2f", rsiVal)).append("\n")
+                      append(pricePositionBlock)
+                      append(tradeProgressBlock)
+                  }
+
+                  val panelText = buildString {
+                      append("📊 MARKET STATUS\n")
+                      append("━━━━━━━━━━━━━━━━━\n")
+                      append("Volatility       | ").append(String.format(Locale.US, "%.2f", volCalc)).append("%\n")
+                      append("Volume           | ").append(String.format(Locale.US, "%.2f", volNow)).append(" (").append(volBias).append(")\n")
+                      append("VWAP vs Price    | ").append(vwapPos).append("\n")
+                      append("MACD Bias        | ").append(macdBias).append("\n")
+                      append("Stoch Bias       | ").append(stochState).append("\n")
+                      append("RSI              | ").append(String.format(Locale.US, "%.2f", rsiVal)).append("\n\n")
+                      append(trendMatrix).append("\n")
+                      append(pricePositionBlock).append("\n")
+                      append(tradeProgressBlock)
+                  }
+
+                  return IndicatorResult(
+                      candles = candles,
+                      linregCandles = linregCandles,
+                      signalLine = signalLine,
+                      buyTrail = trailBuy,
+                      sellTrail = trailSell,
+                      buyMarkers = buyMarkers,
+                      sellMarkers = sellMarkers,
+                      zonesUpper = zonesUpper,
+                      zonesLower = zonesLower,
+                      srLevels = srLevels,
+                      position = lastPos,
+                      positionState = posStateArr,
+                      dashboard = dashboard,
+                      buyConfirmed = buyConfirmed,
+                      sellConfirmed = sellConfirmed,
+                      trendMatrix = trendMatrix,
+                      pricePositionBlock = pricePositionBlock,
+                      tradeProgressBlock = tradeProgressBlock,
+                      volatilityPct = volCalc,
+                      volumeStr = String.format(Locale.US, "%.2f", volNow) + " (" + volBias + ")",
+                      vwapVsPrice = vwapPos,
+                      macdBiasStr = macdBias,
+                      stochBiasStr = stochState,
+                      rsiStr = String.format(Locale.US, "%.2f", rsiVal),
+                      atrStateStr = atrHiLo + " (" + String.format(Locale.US, "%.3f", atrNow) + ")",
+                      atrTrailStr = atrTpStr,
+                      panelText = panelText
+                  )
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/AlertsEngine.kt
+          package com.alisadeghi.tradingpro
+
+          import android.content.Context
+
+          object AlertsEngine {
+
+              fun scanSymbol(context: Context, symbol: String, tf: String, settings: IndicatorSettings, digits: Int) {
+                  if (!Prefs.isSymbolAlertEnabled(symbol)) return
+                  val candles = runCatching {
+                      kotlinx.coroutines.runBlocking { BiquoteRepository.ohlc(symbol, tf, 500) }
+                  }.getOrNull() ?: return
+                  val closed = candles.filter { !it.isOpen }
+                  if (closed.size < 40) return
+                  val res = IndicatorEngine.compute(closed, settings, emptyList(), emptyMap(), digits)
+                  val last = closed.last()
+                  val side = when {
+                      res.isBuyOnLastBar() -> "BUY"
+                      res.isSellOnLastBar() -> "SELL"
+                      else -> return
+                  }
+                  fire(context, symbol, tf, side, last, digits)
+              }
+
+              private fun fire(context: Context, symbol: String, tf: String, side: String, candle: MarketCandle, digits: Int) {
+                  if (!Prefs.alertsEnabled) return
+                  val key = "$symbol|$tf|${candle.time}|$side"
+                  if (!Prefs.claim(key)) return
+                  val d = if (digits > 0) digits else IndicatorEngine.guessDigits(candle.close)
+                  SignalNotifications.notifySignal(context, symbol, tf, side, candle.close, d)
+                  val tg = "▲ $side $symbol $tf @ " + Formats.price(candle.close, d)
+                  if (Prefs.telegramToken.isNotBlank() && Prefs.telegramChat.isNotBlank())
+                      SignalNotifications.sendTelegram(Prefs.telegramToken, Prefs.telegramChat, tg)
+                  Prefs.addHistory(
+                      context,
+                      java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(candle.time)) +
+                          " | $symbol | $tf | $side | " + Formats.price(candle.close, d)
+                  )
+              }
+
+              fun scanWatchlist(context: Context, symbols: List<SymbolInfo>, settings: IndicatorSettings) {
+                  symbols.filter { Prefs.isWatched(it.name) && Prefs.isSymbolAlertEnabled(it.name) }.forEach { s ->
+                      val tfs = Prefs.symbolTimeframes(s.name)
+                      tfs.forEach { tf -> runCatching { scanSymbol(context, s.name, tf, settings, s.digits) } }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/AlertService.kt
+          package com.alisadeghi.tradingpro
+
+          import android.app.Notification
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.Build
+          import android.os.IBinder
+          import androidx.core.app.NotificationCompat
+          import androidx.core.app.ServiceCompat
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.Job
+          import kotlinx.coroutines.SupervisorJob
+          import kotlinx.coroutines.cancel
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.isActive
+          import kotlinx.coroutines.launch
+
+          class AlertService : Service() {
+              private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+              private var job: Job? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  Prefs.init(applicationContext)
+                  SignalNotifications.ensureChannels(applicationContext)
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  val notification: Notification = NotificationCompat.Builder(this, "signals")
+                      .setSmallIcon(android.R.drawable.ic_dialog_info)
+                      .setContentTitle("Ali Sadeghi Trading Pro")
+                      .setContentText("پایش سیگنال‌ها فعال است")
+                      .setOngoing(true)
+                      .setPriority(NotificationCompat.PRIORITY_LOW)
+                      .build()
+
+                  val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+                  ServiceCompat.startForeground(this, 1001, notification, type)
+
+                  if (job?.isActive != true) {
+                      job = scope.launch {
+                          while (isActive) {
+                              if (Prefs.alertsEnabled && Prefs.serviceEnabled) {
+                                  runCatching {
+                                      val symbols = SymbolRepository.all(applicationContext)
+                                      AlertsEngine.scanWatchlist(applicationContext, symbols, Prefs.indicator)
+                                  }
+                              }
+                              delay(Prefs.pollSeconds * 1000L)
+                          }
+                      }
+                  }
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  job?.cancel()
+                  scope.cancel()
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              companion object {
+                  fun start(context: Context) {
+                      val intent = Intent(context, AlertService::class.java)
+                      if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+                      else context.startService(intent)
+                  }
+
+                  fun stop(context: Context) {
+                      context.stopService(Intent(context, AlertService::class.java))
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/PriceChart.kt
+          package com.alisadeghi.tradingpro
+
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.gestures.detectTapGestures
+          import androidx.compose.foundation.gestures.detectTransformGestures
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.runtime.Composable
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.remember
+          import androidx.compose.runtime.rememberUpdatedState
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.geometry.CornerRadius
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.geometry.Size
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+          import androidx.compose.ui.graphics.nativeCanvas
+          import androidx.compose.ui.input.pointer.pointerInput
+          import androidx.compose.ui.platform.LocalDensity
+          import androidx.compose.ui.unit.dp
+          import kotlin.math.max
+          import kotlin.math.min
+          import kotlin.math.roundToInt
+
+          @Composable
+          fun PriceChart(
+              candles: List<MarketCandle>,
+              result: IndicatorResult?,
+              settings: IndicatorSettings,
+              digits: Int,
+              showLinReg: Boolean,
+              showZones: Boolean,
+              showSR: Boolean,
+              showTrails: Boolean,
+              showMarkers: Boolean,
+              hideMainCandles: Boolean,
+              modifier: Modifier = Modifier,
+              visibleCount: Int = 80,
+              panOffset: Int = 0,
+              priceScale: Float = 1f,
+              priceShift: Float = 0f,
+              onTransform: (Int, Int) -> Unit = { _, _ -> },
+              onPriceTransform: (Float, Float) -> Unit = { _, _ -> },
+              onTap: (Int?) -> Unit = {}
+          ) {
+              val axisW = 68.dp
+              val density = LocalDensity.current
+              val textSizePx = with(density) { 9.dp.toPx() }
+              val labelSizePx = with(density) { 8.dp.toPx() }
+
+              val bars by rememberUpdatedState(result?.candles ?: candles)
+              val curVisible by rememberUpdatedState(visibleCount)
+              val curPan by rememberUpdatedState(panOffset)
+              val curScale by rememberUpdatedState(priceScale)
+              val curShift by rememberUpdatedState(priceShift)
+
+              Canvas(
+                  modifier = modifier
+                      .fillMaxSize()
+                      .pointerInput(Unit) {
+                          detectTransformGestures { centroid, pan, zoom, _ ->
+                              val b = bars
+                              if (b.isEmpty()) return@detectTransformGestures
+                              val plotW = size.width - axisW.toPx()
+                              val onAxis = centroid.x > plotW - 16.dp.toPx()
+                              if (onAxis) {
+                                  val newScale = (curScale * zoom).coerceIn(0.25f, 6f)
+                                  val newShift = (curShift - pan.y / max(size.height.toFloat(), 1f)).coerceIn(-4f, 4f)
+                                  onPriceTransform(newScale, newShift)
+                              } else {
+                                  val newVis = if (zoom != 1f) {
+                                      (curVisible / zoom).roundToInt().coerceIn(15, max(b.size, 20))
+                                  } else curVisible
+                                  val barW = plotW / max(newVis, 1)
+                                  val deltaBars = (pan.x / barW).roundToInt()
+                                  val newPan = (curPan + deltaBars).coerceIn(0, max(0, b.size - newVis))
+                                  onTransform(newVis, newPan)
+                              }
+                          }
+                      }
+                      .pointerInput(Unit) {
+                          detectTapGestures { offset ->
+                              val b = bars
+                              if (b.isEmpty()) { onTap(null); return@detectTapGestures }
+                              val plotW = size.width - axisW.toPx()
+                              val vis = curVisible.coerceIn(1, b.size)
+                              val pan = curPan.coerceIn(0, max(0, b.size - vis))
+                              val startIdx = b.size - vis - pan
+                              val barW = plotW / vis
+                              val idx = startIdx + (offset.x / barW).toInt()
+                              onTap(if (idx in b.indices) idx else null)
+                          }
+                      }
+              ) {
+                  val bList = bars
+                  if (bList.isEmpty()) return@Canvas
+                  val plotW = size.width - axisW.toPx()
+                  val plotH = size.height * 0.85f
+                  val total = bList.size
+                  val vis = visibleCount.coerceIn(min(15, total), total)
+                  val pan = panOffset.coerceIn(0, max(0, total - vis))
+                  val startIdx = (total - vis - pan).coerceIn(0, max(0, total - 1))
+                  val endIdx = min(total, startIdx + vis)
+                  if (startIdx >= endIdx) return@Canvas
+                  val view = bList.subList(startIdx, endIdx)
+                  val offsetBars = startIdx
+
+                  val axisTextPaint = android.graphics.Paint().apply {
+                      color = android.graphics.Color.parseColor("#8B93A5")
+                      textSize = textSizePx
+                      isAntiAlias = true
+                      textAlign = android.graphics.Paint.Align.LEFT
+                  }
+                  val lastPricePaint = android.graphics.Paint().apply {
+                      color = android.graphics.Color.WHITE
+                      textSize = textSizePx
+                      isAntiAlias = true
+                      isFakeBoldText = true
+                      textAlign = android.graphics.Paint.Align.LEFT
+                  }
+                  val whiteLabelPaint = android.graphics.Paint().apply {
+                      color = android.graphics.Color.WHITE
+                      textSize = labelSizePx
+                      isAntiAlias = true
+                      textAlign = android.graphics.Paint.Align.CENTER
+                      isFakeBoldText = true
+                  }
+
+                  var lo = Double.MAX_VALUE
+                  var hi = -Double.MAX_VALUE
+
+                  if (!hideMainCandles || !showLinReg) {
+                      lo = min(lo, view.minOf { it.low })
+                      hi = max(hi, view.maxOf { it.high })
+                  }
+                  result?.let { r ->
+                      if (showLinReg && r.linregCandles.isNotEmpty()) {
+                          val lcEnd = min(endIdx, r.linregCandles.size)
+                          if (startIdx < lcEnd) {
+                              r.linregCandles.subList(startIdx, lcEnd).forEach { lc ->
+                                  lc?.let { lo = min(lo, it.low); hi = max(hi, it.high) }
+                              }
+                          }
+                          val slEnd = min(endIdx, r.signalLine.size)
+                          if (startIdx < slEnd) {
+                              for (i in startIdx until slEnd) {
+                                  val v = r.signalLine[i]
+                                  if (v.isFinite()) { lo = min(lo, v); hi = max(hi, v) }
+                              }
+                          }
+                      }
+                      if (showTrails) {
+                          val bEnd = min(endIdx, r.buyTrail.size)
+                          val sEnd = min(endIdx, r.sellTrail.size)
+                          for (i in startIdx until bEnd) {
+                              val v = r.buyTrail[i]
+                              if (v.isFinite()) { lo = min(lo, v); hi = max(hi, v) }
+                          }
+                          for (i in startIdx until sEnd) {
+                              val v = r.sellTrail[i]
+                              if (v.isFinite()) { lo = min(lo, v); hi = max(hi, v) }
+                          }
+                      }
+                      if (showSR) r.srLevels.forEach { (_, p) ->
+                          if (p.isFinite() && p > lo * 0.5 && p < hi * 1.5) { lo = min(lo, p); hi = max(hi, p) }
+                      }
+                      if (showZones) {
+                          (r.zonesUpper + r.zonesLower).forEach { (_, a, b) ->
+                              if (a.isFinite() && b.isFinite()) {
+                                  lo = min(lo, min(a, b))
+                                  hi = max(hi, max(a, b))
+                              }
+                          }
+                      }
+                  }
+                  if (!lo.isFinite() || !hi.isFinite() || hi <= lo) {
+                      lo = view.minOfOrNull { it.low } ?: 0.0
+                      hi = view.maxOfOrNull { it.high } ?: 1.0
+                  }
+                  val pad = (hi - lo) * 0.06f
+                  val baseLo = lo - pad
+                  val baseHi = hi + pad
+                  val baseRange = max(baseHi - baseLo, 1e-10)
+                  val center = (baseLo + baseHi) / 2.0 + priceShift * baseRange
+                  val half = (baseRange / 2.0) / priceScale.coerceIn(0.2f, 6f)
+                  val viewLo = center - half
+                  val viewHi = center + half
+                  val range = max(viewHi - viewLo, 1e-10)
+
+                  fun yOf(p: Double): Float = (plotH - ((p - viewLo) / range * plotH)).toFloat()
+                  val barW = plotW / max(view.size, 1)
+                  val bodyW = (barW * 0.62f).coerceAtLeast(1f)
+                  fun xOf(i: Int): Float = ((i - offsetBars) + 0.5f) * barW
+
+                  val axisTicks = 6
+                  val gridColor = Color(0xFF262C3A)
+                  for (t in 0..axisTicks) {
+                      val price = viewLo + range * t / axisTicks
+                      val y = yOf(price)
+                      drawLine(gridColor, Offset(0f, y), Offset(plotW, y), 1f)
+                      drawIntoCanvas {
+                          it.nativeCanvas.drawText(
+                              Formats.price(price, digits),
+                              plotW + 6.dp.toPx(),
+                              y + 3.dp.toPx(),
+                              axisTextPaint
+                          )
+                      }
+                  }
+
+                  result?.let { r ->
+                      if (showZones) {
+                          fun drawZone(z: Triple<Int, Double, Double>, col: Color) {
+                              if (z.first >= total) return
+                              val x1 = if (z.first < offsetBars) 0f else xOf(z.first) - barW / 2
+                              if (z.second.isFinite())
+                                  drawLine(col, Offset(x1, yOf(z.second)), Offset(plotW, yOf(z.second)), 8.dp.toPx())
+                              if (z.third.isFinite())
+                                  drawLine(col, Offset(x1, yOf(z.third)), Offset(plotW, yOf(z.third)), 8.dp.toPx())
+                          }
+                          r.zonesUpper.forEach { drawZone(it, Color(0x55EF4444)) }
+                          r.zonesLower.forEach { drawZone(it, Color(0x5522C55E)) }
+                      }
+                      if (showSR) {
+                          val lastClose = bList.last().close
+                          r.srLevels.forEach { (label, p) ->
+                              if (p.isFinite() && p > viewLo && p < viewHi) {
+                                  val y = yOf(p)
+                                  val col = if (lastClose > p) Color(0xAA22C55E) else Color(0xAAEF4444)
+                                  drawLine(col, Offset(0f, y), Offset(plotW, y), 1.5f)
+                                  drawIntoCanvas {
+                                      it.nativeCanvas.drawText(label, 4.dp.toPx(), y - 3.dp.toPx(), axisTextPaint)
+                                  }
+                              }
+                          }
+                      }
+                  }
+
+                  if (!hideMainCandles) {
+                      view.forEachIndexed { vi, c ->
+                          val x = (vi + 0.5f) * barW
+                          val up = c.close >= c.open
+                          val col = if (up) Green else Red
+                          drawLine(col, Offset(x, yOf(c.high)), Offset(x, yOf(c.low)), 2f)
+                          val top = yOf(max(c.open, c.close))
+                          val bot = yOf(min(c.open, c.close))
+                          drawRect(col, Offset(x - bodyW / 2, top), Size(bodyW, max(bot - top, 1f)))
+                      }
+                  }
+
+                  result?.let { r ->
+                      if (showLinReg) {
+                          view.forEachIndexed { vi, _ ->
+                              val i = vi + offsetBars
+                              val lc = r.linregCandles.getOrNull(i)
+                              if (lc != null) {
+                                  val x = (vi + 0.5f) * barW
+                                  val pos = r.positionState.getOrElse(i) { 0 }
+                                  val dirUp = lc.close >= lc.open
+                                  val upColor = when {
+                                      pos == 1 -> Green
+                                      pos == -1 -> Red
+                                      dirUp -> Green
+                                      else -> Red
+                                  }
+                                  val alpha = if (hideMainCandles) 0xFF else 0x88
+                                  val lcCol = upColor.copy(alpha = alpha / 255f)
+                                  drawLine(lcCol, Offset(x, yOf(lc.high)), Offset(x, yOf(lc.low)), if (hideMainCandles) 2f else 1.5f)
+                                  val lTop = yOf(max(lc.open, lc.close))
+                                  val lBot = yOf(min(lc.open, lc.close))
+                                  drawRect(lcCol, Offset(x - bodyW / 2, lTop), Size(bodyW, max(lBot - lTop, 1f)))
+                              }
+                          }
+                      }
+
+                      fun pathOf(arr: DoubleArray, col: Color, width: Float) {
+                          val p = Path()
+                          var started = false
+                          val limit = min(offsetBars + view.size, arr.size)
+                          for (i in offsetBars until limit) {
+                              val v = arr[i]
+                              if (!v.isFinite()) { started = false; continue }
+                              val x = xOf(i)
+                              val y = yOf(v)
+                              if (!started) { p.moveTo(x, y); started = true } else p.lineTo(x, y)
+                          }
+                          drawPath(p, col, style = Stroke(width))
+                      }
+                      if (showLinReg) pathOf(r.signalLine, Blue, 2.5f)
+                      if (showTrails) {
+                          pathOf(r.buyTrail, Color(0xCC22C55E), 1.5f)
+                          pathOf(r.sellTrail, Color(0xCCEF4444), 1.5f)
+                      }
+                      if (showMarkers) {
+                          r.buyMarkers.forEach { i ->
+                              if (i in offsetBars until (offsetBars + view.size) && i in bList.indices) {
+                                  val y = yOf(bList[i].low) + 14.dp.toPx()
+                                  val boxW = 34.dp.toPx()
+                                  val boxH = 12.dp.toPx()
+                                  drawRoundRect(
+                                      color = Color(0xCC22C55E),
+                                      topLeft = Offset(xOf(i) - boxW / 2, y),
+                                      size = Size(boxW, boxH),
+                                      cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                  )
+                                  drawIntoCanvas { it.nativeCanvas.drawText("Buy", xOf(i), y + 9.dp.toPx(), whiteLabelPaint) }
+                              }
+                          }
+                          r.sellMarkers.forEach { i ->
+                              if (i in offsetBars until (offsetBars + view.size) && i in bList.indices) {
+                                  val y = yOf(bList[i].high) - 20.dp.toPx()
+                                  val boxW = 34.dp.toPx()
+                                  val boxH = 12.dp.toPx()
+                                  drawRoundRect(
+                                      color = Color(0xCCEF4444),
+                                      topLeft = Offset(xOf(i) - boxW / 2, y),
+                                      size = Size(boxW, boxH),
+                                      cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                  )
+                                  drawIntoCanvas { it.nativeCanvas.drawText("Sell", xOf(i), y + 9.dp.toPx(), whiteLabelPaint) }
+                              }
+                          }
+                      }
+                  }
+
+                  val last = bList.last()
+                  val lastY = yOf(last.close)
+                  drawIntoCanvas {
+                      it.nativeCanvas.drawText(
+                          Formats.price(last.close, digits),
+                          plotW + 6.dp.toPx(),
+                          lastY.coerceIn(10f, max(plotH, 12f)),
+                          lastPricePaint
+                      )
+                  }
+                  drawLine(White, Offset(0f, lastY), Offset(plotW, lastY), 1f)
+
+                  val vols = view.map { it.volume }
+                  val vMax = max(vols.maxOrNull() ?: 1e-10, 1e-10)
+                  view.forEachIndexed { vi, c ->
+                      val h = (c.volume / vMax * (size.height - plotH) * 0.9f).toFloat()
+                      drawRect(
+                          if (c.close >= c.open) Color(0x4422C55E) else Color(0x44EF4444),
+                          Offset((vi + 0.15f) * barW, size.height - h),
+                          Size(bodyW, h)
+                      )
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/ChartScreen.kt
+          package com.alisadeghi.tradingpro
+
+          import android.Manifest
+          import android.content.pm.PackageManager
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import kotlinx.coroutines.async
+          import kotlinx.coroutines.awaitAll
+          import kotlinx.coroutines.coroutineScope
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.launch
+          import kotlin.math.abs
+          import kotlin.math.max
+
+          @Composable
+          fun ChartScreen(symbol: SymbolInfo, onBack: () -> Unit) {
+              val context = LocalContext.current
+              val scope = rememberCoroutineScope()
+              var tf by remember { mutableStateOf("1m") }
+              var candles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
+              var error by remember { mutableStateOf("") }
+              var result by remember { mutableStateOf<IndicatorResult?>(null) }
+              var tapIdx by remember { mutableStateOf<Int?>(null) }
+              var alertsOn by remember { mutableStateOf(Prefs.alertsEnabled) }
+              var live by remember { mutableStateOf<BiquoteRepository.Quote?>(null) }
+              var visibleBars by remember { mutableStateOf(80) }
+              var panBars by remember { mutableStateOf(0) }
+              var priceScale by remember { mutableStateOf(1f) }
+              var priceShift by remember { mutableStateOf(0f) }
+              var chartHidden by remember { mutableStateOf(false) }
+              var s by remember { mutableStateOf(Prefs.indicator) }
+              var hideMainCandles by remember { mutableStateOf(s.hideMainCandles) }
+              var dailyCandles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
+              var trendMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+              val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  alertsOn = granted
+                  Prefs.alertsEnabled = granted
+                  if (granted) {
+                      SignalNotifications.ensureChannels(context)
+                      AlertService.start(context)
+                  }
+              }
+
+              suspend fun loadTrends(name: String): Map<String, String> = coroutineScope {
+                  val tfs = listOf("1m", "5m", "15m", "30m", "1h", "4h", "1d")
+                  val jobs = tfs.map { tfx ->
+                      async {
+                          val bars = runCatching { BiquoteRepository.ohlc(name, tfx, 120) }.getOrNull()
+                          val tr = if (!bars.isNullOrEmpty()) {
+                              IndicatorEngine.trendOfCloses(DoubleArray(bars.size) { bars[it].close })
+                          } else "FLAT"
+                          tfx to tr
+                      }
+                  }
+                  val map = jobs.awaitAll().toMap().toMutableMap()
+                  if (!map.containsKey("2h")) map["2h"] = map["1h"] ?: "FLAT"
+                  map["1w"] = if (map["1d"] == "BULL") "BULL" else if (map["1d"] == "BEAR") "BEAR" else "FLAT"
+                  map["1M"] = map["1w"] ?: "FLAT"
+                  map
+              }
+
+              fun recompute() {
+                  val c = candles
+                  if (c.isNotEmpty()) {
+                      result = runCatching {
+                          IndicatorEngine.compute(c, s, dailyCandles, trendMap, symbol.digits)
+                      }.getOrNull()
+                  }
+              }
+
+              fun load(resetView: Boolean = true) {
+                  scope.launch {
+                      error = ""
+                      runCatching { BiquoteRepository.ohlc(symbol.name, tf, 500) }
+                          .onSuccess { raw ->
+                              candles = raw
+                              dailyCandles = runCatching { BiquoteRepository.ohlc(symbol.name, "1d", 10) }.getOrDefault(emptyList())
+                              trendMap = runCatching { loadTrends(symbol.name) }.getOrDefault(emptyMap())
+                              recompute()
+                              tapIdx = null
+                              if (resetView) {
+                                  panBars = 0
+                                  priceScale = 1f
+                                  priceShift = 0f
+                              }
+                          }
+                          .onFailure { error = it.message ?: "خطا" }
+                  }
+              }
+
+              LaunchedEffect(symbol.name, tf) {
+                  load(true)
+              }
+              LaunchedEffect(s) {
+                  recompute()
+              }
+              LaunchedEffect(symbol.name, tf) {
+                  while (true) {
+                      val q = runCatching { BiquoteRepository.quote(symbol.name) }.getOrNull()
+                      live = q
+                      val latestBars = runCatching { BiquoteRepository.ohlc(symbol.name, tf, 5) }.getOrNull()
+                      if (!latestBars.isNullOrEmpty()) {
+                          val existing = candles.toMutableList()
+                          if (existing.isEmpty()) {
+                              candles = latestBars
+                          } else {
+                              val lastTime = existing.last().time
+                              for (b in latestBars) {
+                                  if (b.time == lastTime) {
+                                      existing[existing.size - 1] = b
+                                  } else if (b.time > lastTime) {
+                                      existing.add(b)
+                                  }
+                              }
+                              if (existing.size > 500) {
+                                  while (existing.size > 500) existing.removeAt(0)
+                              }
+                              val lastIdx = existing.size - 1
+                              var lastC = existing[lastIdx]
+                              if (q != null && q.bid.isFinite() && lastC.close.isFinite() && lastC.close > 0.0) {
+                                  val diffPct = abs(q.bid - lastC.close) / lastC.close
+                                  if (diffPct < 0.02) {
+                                      lastC = lastC.copy(
+                                          close = q.bid,
+                                          high = max(lastC.high, q.bid),
+                                          low = min(lastC.low, q.bid)
+                                      )
+                                      existing[lastIdx] = lastC
+                                  }
+                              }
+                              candles = existing
+                          }
+                      }
+                      recompute()
+                      delay(3000)
+                  }
+              }
+
+              val totalBars = result?.candles?.size ?: candles.size
+              val lastCandle = candles.lastOrNull()
+              val displayPrice = lastCandle?.close ?: Double.NaN
+              val headerBid = if (displayPrice.isFinite()) displayPrice else (live?.bid ?: Double.NaN)
+              val defaultSpread = if (displayPrice > 100.0) 0.14 else if (displayPrice > 1.0) 0.0002 else 0.00002
+              val headerAsk = run {
+                  val q = live
+                  if (q != null && q.ask.isFinite() && displayPrice.isFinite() && displayPrice > 0.0 &&
+                      abs(q.ask - displayPrice) / displayPrice < 0.01) q.ask else headerBid + defaultSpread
+              }
+
+              fun zoomBy(factor: Float) {
+                  val newVis = (visibleBars * factor).toInt().coerceIn(15, max(totalBars, 20))
+                  visibleBars = newVis
+                  panBars = panBars.coerceIn(0, max(0, totalBars - newVis))
+              }
+
+              Column(
+                  Modifier
+                      .fillMaxSize()
+                      .padding(10.dp)
+                      .verticalScroll(rememberScrollState())
+              ) {
+                  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                      Text(
+                          "‹ بازگشت", color = Blue, fontSize = 14.sp,
+                          modifier = Modifier.clickable { onBack() }.padding(4.dp)
+                      )
+                      Spacer(Modifier.weight(1f))
+                      Text(symbol.name, color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                  }
+                  Text(
+                      "Bid " + Formats.price(headerBid, symbol.digits) + "  |  Ask " + Formats.price(headerAsk, symbol.digits),
+                      color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp)
+                  )
+
+                  Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                      listOf("1m", "5m", "15m", "30m", "1h", "4h", "1d").forEach { tfx ->
+                          Box(
+                              Modifier
+                                  .clickable { tf = tfx }
+                                  .background(if (tfx == tf) Green.copy(alpha = 0.2f) else Panel2, MaterialTheme.shapes.small)
+                                  .padding(horizontal = 9.dp, vertical = 4.dp)
+                          ) { Text(tfx, color = if (tfx == tf) Green else Muted, fontSize = 11.sp) }
+                      }
+                  }
+
+                  Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Text("زوم:", color = Muted, fontSize = 10.sp)
+                      Box(Modifier.padding(start = 6.dp).background(Panel2, MaterialTheme.shapes.small)
+                          .clickable { zoomBy(0.75f) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                          Text("＋", color = Green, fontSize = 13.sp)
+                      }
+                      Box(Modifier.padding(start = 4.dp).background(Panel2, MaterialTheme.shapes.small)
+                          .clickable { zoomBy(1.3f) }.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                          Text("−", color = Green, fontSize = 13.sp)
+                      }
+                      Box(Modifier.padding(start = 4.dp).background(Panel2, MaterialTheme.shapes.small)
+                          .clickable {
+                              visibleBars = 80
+                              panBars = 0
+                              priceScale = 1f
+                              priceShift = 0f
+                          }.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                          Text("⟲", color = Amber, fontSize = 13.sp)
+                      }
+                      Spacer(Modifier.weight(1f))
+                      Text("⟳", color = Muted, fontSize = 16.sp, modifier = Modifier.clickable { load(false) }.padding(4.dp))
+                  }
+
+                  Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                      Box(
+                          Modifier
+                              .background(if (hideMainCandles) Green.copy(alpha = 0.25f) else Panel2, MaterialTheme.shapes.small)
+                              .clickable {
+                                  hideMainCandles = !hideMainCandles
+                                  s = s.copy(hideMainCandles = hideMainCandles)
+                                  Prefs.indicator = s
+                              }
+                              .padding(horizontal = 8.dp, vertical = 5.dp)
+                      ) {
+                          Text(
+                              if (hideMainCandles) "چارت اصلی: مخفی ✓" else "مخفی کردن چارت اصلی",
+                              color = if (hideMainCandles) Green else Muted, fontSize = 10.sp
+                          )
+                      }
+                      Box(
+                          Modifier
+                              .background(if (chartHidden) Amber.copy(alpha = 0.25f) else Panel2, MaterialTheme.shapes.small)
+                              .clickable { chartHidden = !chartHidden }
+                              .padding(horizontal = 8.dp, vertical = 5.dp)
+                      ) {
+                          Text(
+                              if (chartHidden) "نمایش چارت" else "مخفی کردن کل چارت",
+                              color = if (chartHidden) Amber else Muted, fontSize = 10.sp
+                          )
+                      }
+                      Box(
+                          Modifier
+                              .background(if (s.linReg) Blue.copy(alpha = 0.25f) else Panel2, MaterialTheme.shapes.small)
+                              .clickable {
+                                  s = s.copy(linReg = !s.linReg)
+                                  Prefs.indicator = s
+                              }
+                              .padding(horizontal = 8.dp, vertical = 5.dp)
+                      ) {
+                          Text(
+                              if (s.linReg) "LinReg: روشن" else "LinReg: خاموش",
+                              color = if (s.linReg) Blue else Muted, fontSize = 10.sp
+                          )
+                      }
+                  }
+
+                  val chartCandles = result?.candles ?: candles
+
+                  if (!chartHidden) {
+                      Box(
+                          Modifier
+                              .fillMaxWidth()
+                              .height(360.dp)
+                              .padding(top = 6.dp)
+                              .background(Panel, MaterialTheme.shapes.small)
+                      ) {
+                          if (candles.isEmpty()) {
+                              Text(
+                                  if (error.isNotEmpty()) "خطا: $error" else "در حال دریافت…",
+                                  color = Muted, modifier = Modifier.align(Alignment.Center)
+                              )
+                          } else {
+                              PriceChart(
+                                  candles = candles, result = result, settings = s, digits = symbol.digits,
+                                  showLinReg = s.linReg, showZones = s.showZones, showSR = s.showSR,
+                                  showTrails = s.showTrailBuy || s.showTrailSell, showMarkers = true,
+                                  hideMainCandles = hideMainCandles,
+                                  visibleCount = visibleBars, panOffset = panBars,
+                                  priceScale = priceScale, priceShift = priceShift,
+                                  onTransform = { v, p -> visibleBars = v; panBars = p },
+                                  onPriceTransform = { sc, sh -> priceScale = sc; priceShift = sh },
+                                  onTap = { tapIdx = it }
+                              )
+                          }
+                      }
+                  }
+
+                  val shown = tapIdx?.let { chartCandles.getOrNull(it) } ?: chartCandles.lastOrNull()
+                  if (shown != null) {
+                      val d = symbol.digits
+                      val closeVal = if (tapIdx == null && displayPrice.isFinite()) displayPrice else shown.close
+                      Text(
+                          "O " + Formats.price(shown.open, d) + "  H " + Formats.price(shown.high, d) +
+                              "  L " + Formats.price(shown.low, d) + "  C " + Formats.price(closeVal, d),
+                          color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
+                      )
+                  }
+
+                  if (result != null) {
+                      val res = result!!
+                      Card(
+                          colors = CardDefaults.cardColors(containerColor = Panel),
+                          modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                      ) {
+                          Column(Modifier.padding(10.dp)) {
+                              Row(verticalAlignment = Alignment.CenterVertically) {
+                                  Column(Modifier.weight(1f)) {
+                                      val txt = when {
+                                          res.position == 1 -> "وضعیت: LONG"
+                                          res.position == -1 -> "وضعیت: SHORT"
+                                          else -> "وضعیت: FLAT"
+                                      }
+                                      Text(
+                                          txt, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                          color = if (res.position == 1) Green else if (res.position == -1) Red else Muted
+                                      )
+                                  }
+                                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                      Text("هشدار", color = Muted, fontSize = 10.sp)
+                                      Switch(checked = alertsOn, onCheckedChange = { enabled ->
+                                          if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
+                                              context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                          ) {
+                                              permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                          } else {
+                                              alertsOn = enabled
+                                              Prefs.alertsEnabled = enabled
+                                              if (enabled) {
+                                                  SignalNotifications.ensureChannels(context)
+                                                  AlertService.start(context)
+                                              } else AlertService.stop(context)
+                                          }
+                                      })
+                                  }
+                              }
+                              if (s.showDashboard) {
+                                  Spacer(Modifier.height(6.dp))
+                                  res.panelText.split("\n").forEach { line ->
+                                      Text(line, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/MainActivity.kt
+          package com.alisadeghi.tradingpro
+
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import kotlinx.coroutines.launch
+          import kotlin.math.abs
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  Prefs.init(this)
+                  setContent { AppRoot() }
+              }
+          }
+
+          @Composable
+          fun AppRoot() {
+              var tab by remember { mutableStateOf(0) }
+              var selected by remember { mutableStateOf<SymbolInfo?>(null) }
+              MaterialTheme(colorScheme = darkColorScheme(primary = Green, background = Bg)) {
+                  Surface(Modifier.fillMaxSize(), color = Bg) {
+                      Column {
+                          Text(
+                              "Ali Sadeghi Trading Pro",
+                              color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                              modifier = Modifier.padding(14.dp)
+                          )
+                          if (selected != null && tab == 0) {
+                              ChartScreen(symbol = selected!!, onBack = { selected = null })
+                          } else {
+                              Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
+                                  when (tab) {
+                                      0 -> ChartTab(onPick = { selected = it })
+                                      1 -> SymbolsTab()
+                                      2 -> AlertsTab()
+                                      3 -> SettingsTab()
+                                  }
+                              }
+                              BottomBar(tab) { tab = it }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun BottomBar(current: Int, onChange: (Int) -> Unit) {
+              val items = listOf("چارت", "نمادها", "هشدارها", "تنظیمات")
+              Row(
+                  Modifier.fillMaxWidth().background(Panel).padding(vertical = 6.dp),
+                  horizontalArrangement = Arrangement.SpaceEvenly
+              ) {
+                  items.forEachIndexed { i, t ->
+                      Text(
+                          t, color = if (i == current) Green else Muted, fontSize = 12.sp,
+                          modifier = Modifier.clickable { onChange(i) }.padding(8.dp)
+                      )
+                  }
+              }
+          }
+
+          @Composable
+          fun ChartTab(onPick: (SymbolInfo) -> Unit) {
+              val context = LocalContext.current
+              val scope = rememberCoroutineScope()
+              var symbols by remember { mutableStateOf<List<SymbolInfo>>(emptyList()) }
+              var quotes by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+              LaunchedEffect(Unit) {
+                  symbols = SymbolRepository.all(context)
+                  scope.launch {
+                      while (true) {
+                          val m = mutableMapOf<String, Double>()
+                          Prefs.watchlist.forEach { w ->
+                              val bars = runCatching { BiquoteRepository.ohlc(w, "1m", 2) }.getOrNull()
+                              val lastClose = bars?.lastOrNull()?.close
+                              val q = runCatching { BiquoteRepository.quote(w) }.getOrNull()
+                              var price = lastClose
+                              if (price != null && price.isFinite() && q != null && q.bid.isFinite() && price > 0.0) {
+                                  if (abs(q.bid - price) / price < 0.02) price = q.bid
+                              } else if (price == null && q != null) {
+                                  price = q.bid
+                              }
+                              if (price != null && price.isFinite()) m[w] = price
+                          }
+                          quotes = m
+                          kotlinx.coroutines.delay(3000)
+                      }
+                  }
+              }
+              SectionCard("واچ‌لیست من") {
+                  if (symbols.isEmpty()) Text("در حال بارگذاری…", color = Muted, fontSize = 12.sp)
+                  symbols.filter { Prefs.isWatched(it.name) }.forEach { s ->
+                      val price = quotes[s.name]
+                      Row(
+                          Modifier.fillMaxWidth().clickable { onPick(s) }.padding(vertical = 8.dp),
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          Column(Modifier.weight(1f)) {
+                              Text(s.name, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                              Text(s.description, color = Muted, fontSize = 10.sp)
+                          }
+                          if (price != null) Text(Formats.price(price, s.digits), color = Green, fontSize = 13.sp)
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun SymbolsTab() {
+              val context = LocalContext.current
+              var query by remember { mutableStateOf("") }
+              var group by remember { mutableStateOf(AssetGroup.ALL) }
+              var symbols by remember { mutableStateOf<List<SymbolInfo>>(emptyList()) }
+              var loading by remember { mutableStateOf(true) }
+              LaunchedEffect(Unit) { symbols = SymbolRepository.all(context); loading = false }
+
+              OutlinedTextField(
+                  value = query, onValueChange = { query = it },
+                  label = { Text("جستجوی نماد (مثلاً EURUSD یا BTC)") },
+                  modifier = Modifier.fillMaxWidth(),
+                  colors = OutlinedTextFieldDefaults.colors(
+                      focusedBorderColor = Green,
+                      unfocusedBorderColor = Color(0xFF2A2F3A)
+                  )
+              )
+              Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                  listOf(
+                      AssetGroup.ALL, AssetGroup.FOREX, AssetGroup.CRYPTO,
+                      AssetGroup.METALS, AssetGroup.INDEX, AssetGroup.COMMODITY
+                  ).forEach { g ->
+                      Box(
+                          Modifier.clickable { group = g }
+                              .background(if (g == group) Green.copy(alpha = 0.2f) else Panel2, MaterialTheme.shapes.small)
+                              .padding(horizontal = 8.dp, vertical = 4.dp)
+                      ) {
+                          Text(g.fa, color = if (g == group) Green else Muted, fontSize = 11.sp)
+                      }
+                  }
+              }
+              if (loading) Text("در حال دریافت کاتالوگ از biquote.io…", color = Muted, fontSize = 11.sp)
+              val filtered = symbols.filter {
+                  (group == AssetGroup.ALL || BiquoteRepository.groupOf(it) == group) &&
+                      (query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true))
+              }.take(200)
+              Text("${filtered.size} نماد (از ${symbols.size})", color = Muted, fontSize = 10.sp)
+              filtered.forEach { s ->
+                  val watched = Prefs.isWatched(s.name)
+                  var w by remember(s.name) { mutableStateOf(watched) }
+                  var bell by remember(s.name) { mutableStateOf(Prefs.isSymbolAlertEnabled(s.name)) }
+                  Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Column(Modifier.weight(1f)) {
+                          Text(s.name, color = White, fontSize = 13.sp)
+                          Text(s.type + (if (s.exchange.isNotBlank()) " · " + s.exchange else ""), color = Muted, fontSize = 9.sp)
+                      }
+                      Text(
+                          if (bell) "🔔" else "🔕",
+                          color = if (bell) Green else Muted, fontSize = 16.sp,
+                          modifier = Modifier.clickable {
+                              bell = !bell
+                              Prefs.setSymbolAlertEnabled(s.name, bell)
+                          }.padding(6.dp)
+                      )
+                      Text(
+                          if (w) "★" else "☆", color = Amber, fontSize = 18.sp,
+                          modifier = Modifier.clickable {
+                              w = !w
+                              if (w) Prefs.addWatch(s.name) else Prefs.removeWatch(s.name)
+                          }.padding(6.dp)
+                      )
+                  }
+              }
+          }
+
+          @Composable
+          fun AlertsTab() {
+              val context = LocalContext.current
+              val scope = rememberCoroutineScope()
+              var history by remember { mutableStateOf(Prefs.history(context)) }
+              var globalTfs by remember { mutableStateOf(Prefs.alertTimeframes) }
+              var symbols by remember { mutableStateOf<List<SymbolInfo>>(emptyList()) }
+              var editingSymbol by remember { mutableStateOf<String?>(null) }
+              var tick by remember { mutableStateOf(0) }
+
+              LaunchedEffect(Unit) {
+                  symbols = SymbolRepository.all(context)
+              }
+
+              SectionCard("پایش پس‌زمینه") {
+                  var svc by remember { mutableStateOf(Prefs.serviceEnabled) }
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      Text("پایش در پس‌زمینه (سرویس)", color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                      Switch(checked = svc, onCheckedChange = {
+                          svc = it
+                          Prefs.serviceEnabled = it
+                          if (it) AlertService.start(context) else AlertService.stop(context)
+                      })
+                  }
+                  var poll by remember { mutableStateOf(Prefs.pollSeconds.toString()) }
+                  OutlinedTextField(
+                      value = poll, onValueChange = { poll = it.filter { c -> c.isDigit() } },
+                      label = { Text("فاصله اسکن (ثانیه)") }, modifier = Modifier.fillMaxWidth()
+                  )
+                  TextButton(onClick = {
+                      Prefs.pollSeconds = (poll.toIntOrNull() ?: 60).coerceIn(20, 600)
+                      poll = Prefs.pollSeconds.toString()
+                  }) { Text("ذخیره فاصله اسکن", color = Green) }
+                  Button(onClick = {
+                      scope.launch {
+                          val all = SymbolRepository.all(context)
+                          AlertsEngine.scanWatchlist(context, all, Prefs.indicator)
+                          history = Prefs.history(context)
+                      }
+                  }, colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("اسکن دستی الان") }
+              }
+
+              SectionCard("تایم‌فریم‌های پیش‌فرض هشدار") {
+                  Text("برای نمادهایی که تایم‌فریم اختصاصی ندارند، این‌ها اسکن می‌شوند:", color = Muted, fontSize = 10.sp)
+                  Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                      listOf("1m", "5m", "15m", "30m", "1h", "4h", "1d").forEach { tfx ->
+                          val on = globalTfs.contains(tfx)
+                          Box(
+                              Modifier.clickable {
+                                  globalTfs = if (on) globalTfs - tfx else globalTfs + tfx
+                                  Prefs.alertTimeframes = globalTfs
+                              }.background(if (on) Green.copy(alpha = 0.25f) else Panel2, MaterialTheme.shapes.small)
+                                  .padding(horizontal = 6.dp, vertical = 4.dp)
+                          ) {
+                              Text(tfx, color = if (on) Green else Muted, fontSize = 10.sp)
+                          }
+                      }
+                  }
+              }
+
+              SectionCard("تنظیم هشدار برای هر نماد") {
+                  val watched = symbols.filter { Prefs.isWatched(it.name) }
+                  if (watched.isEmpty()) Text("اول از تب نمادها چند نماد را ستاره دار کن.", color = Muted, fontSize = 11.sp)
+                  watched.forEach { s ->
+                      key(s.name, tick) {
+                          val enabled = Prefs.isSymbolAlertEnabled(s.name)
+                          val tfs = Prefs.symbolTimeframes(s.name)
+                          Row(
+                              Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              Column(Modifier.weight(1f)) {
+                                  Text(s.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                  Text(
+                                      "تایم‌فریم: " + (if (tfs == Prefs.alertTimeframes) "پیش‌فرض (" + tfs.joinToString(",") + ")" else tfs.joinToString(",")),
+                                      color = Muted, fontSize = 10.sp,
+                                      modifier = Modifier.clickable { editingSymbol = s.name }
+                                  )
+                              }
+                              Switch(checked = enabled, onCheckedChange = {
+                                  Prefs.setSymbolAlertEnabled(s.name, it)
+                                  tick++
+                              })
+                          }
+                      }
+                  }
+              }
+
+              val editName = editingSymbol
+              if (editName != null) {
+                  var chosen by remember(editName) { mutableStateOf(Prefs.symbolTimeframes(editName)) }
+                  AlertDialog(
+                      onDismissRequest = { editingSymbol = null },
+                      title = { Text("تایم‌فریم هشدار $editName", color = White, fontSize = 14.sp) },
+                      text = {
+                          Column {
+                              listOf("1m", "5m", "15m", "30m", "1h", "4h", "1d").forEach { tfx ->
+                                  val on = chosen.contains(tfx)
+                                  Row(
+                                      Modifier.fillMaxWidth().clickable {
+                                          chosen = if (on) chosen - tfx else chosen + tfx
+                                      }.padding(vertical = 4.dp),
+                                      verticalAlignment = Alignment.CenterVertically
+                                  ) {
+                                      Text(if (on) "☑" else "☐", color = Green, fontSize = 14.sp)
+                                      Text("  $tfx", color = White, fontSize = 12.sp)
+                                  }
+                              }
+                          }
+                      },
+                      confirmButton = {
+                          TextButton(onClick = {
+                              Prefs.setSymbolTimeframes(editName, chosen)
+                              editingSymbol = null
+                              tick++
+                          }) { Text("ذخیره", color = Green) }
+                      },
+                      dismissButton = {
+                          TextButton(onClick = { editingSymbol = null }) { Text("انصراف", color = Muted) }
+                      }
+                  )
+              }
+
+              SectionCard("تلگرام (اختیاری)") {
+                  var token by remember { mutableStateOf(Prefs.telegramToken) }
+                  var chat by remember { mutableStateOf(Prefs.telegramChat) }
+                  var status by remember { mutableStateOf("") }
+                  OutlinedTextField(
+                      value = token, onValueChange = { token = it },
+                      label = { Text("Bot Token") }, modifier = Modifier.fillMaxWidth()
+                  )
+                  OutlinedTextField(
+                      value = chat, onValueChange = { chat = it },
+                      label = { Text("Chat ID") }, modifier = Modifier.fillMaxWidth()
+                  )
+                  Row {
+                      TextButton(onClick = {
+                          Prefs.telegramToken = token
+                          Prefs.telegramChat = chat
+                          status = if (SignalNotifications.sendTelegram(token, chat, "✅ اتصال Trading Pro تست شد"))
+                              "ارسال موفق" else "ارسال ناموفق"
+                      }) { Text("فعالسازی + تست", color = Green) }
+                      Text(status, color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterVertically))
+                  }
+              }
+
+              SectionCard("تاریخچه سیگنال‌ها") {
+                  if (history.isEmpty()) Text("هنوز سیگنالی ثبت نشده", color = Muted, fontSize = 11.sp)
+                  history.forEach { Text(it, color = Muted, fontSize = 10.sp) }
+                  TextButton(onClick = { Prefs.clearHistory(); history = emptyList() }) {
+                      Text("پاک کردن تاریخچه", color = Red)
+                  }
+              }
+          }
+
+          @Composable
+          fun SettingsTab(onSave: (IndicatorSettings) -> Unit = {}) {
+              var s by remember { mutableStateOf(Prefs.indicator) }
+              SectionCard("نمایش چارت") {
+                  SwitchRow("مخفی کردن چارت اصلی (کندل‌های بازار)", s.hideMainCandles) {
+                      s = s.copy(hideMainCandles = it)
+                      Prefs.indicator = s
+                      onSave(s)
+                  }
+                  SwitchRow("کندل‌های LinReg", s.linReg) { s = s.copy(linReg = it) }
+              }
+              SectionCard("اندیکاتور روی چارت (مطابق Pine)") {
+                  SwitchRow("تریلینگ خرید UT Bot", s.showTrailBuy) { s = s.copy(showTrailBuy = it) }
+                  SwitchRow("تریلینگ فروش UT Bot", s.showTrailSell) { s = s.copy(showTrailSell = it) }
+                  NumberRow("حساسیت خرید (a_buy)", s.aBuy) { s = s.copy(aBuy = it) }
+                  NumberRow("دوره ATR خرید (c_buy)", s.cBuy.toDouble()) { s = s.copy(cBuy = it.toInt()) }
+                  NumberRow("حساسیت فروش (a_sell)", s.aSell) { s = s.copy(aSell = it) }
+                  NumberRow("دوره ATR فروش (c_sell)", s.cSell.toDouble()) { s = s.copy(cSell = it.toInt()) }
+                  NumberRow("طول رگرسیون (linreg_length)", s.linregLength.toDouble()) { s = s.copy(linregLength = it.toInt()) }
+                  NumberRow("هموارسازی سیگنال (signal_length)", s.signalLength.toDouble()) { s = s.copy(signalLength = it.toInt()) }
+                  SwitchRow("سیگنال SMA (در غیر این صورت EMA)", s.smaSignal) { s = s.copy(smaSignal = it) }
+                  SwitchRow("زون‌های Longevity", s.showZones) { s = s.copy(showZones = it) }
+                  NumberRow("طول Longevity (len_z)", s.longevityLength.toDouble()) { s = s.copy(longevityLength = it.toInt()) }
+                  SwitchRow("خطوط حمایت و مقاومت (S/R)", s.showSR) { s = s.copy(showSR = it) }
+                  SwitchRow("پنل داشبورد", s.showDashboard) { s = s.copy(showDashboard = it) }
+              }
+              SectionCard("اندیکاتورهای پنل") {
+                  NumberRow("MACD Fast", s.macdFast.toDouble()) { s = s.copy(macdFast = it.toInt()) }
+                  NumberRow("MACD Slow", s.macdSlow.toDouble()) { s = s.copy(macdSlow = it.toInt()) }
+                  NumberRow("MACD Signal", s.macdSignal.toDouble()) { s = s.copy(macdSignal = it.toInt()) }
+                  NumberRow("Stoch Length", s.stochLength.toDouble()) { s = s.copy(stochLength = it.toInt()) }
+                  NumberRow("Stoch K", s.stochK.toDouble()) { s = s.copy(stochK = it.toInt()) }
+                  NumberRow("Stoch D", s.stochD.toDouble()) { s = s.copy(stochD = it.toInt()) }
+                  NumberRow("RSI Length", s.rsiLength.toDouble()) { s = s.copy(rsiLength = it.toInt()) }
+                  NumberRow("Volume MA Length", s.volMaLen.toDouble()) { s = s.copy(volMaLen = it.toInt()) }
+              }
+              Button(
+                  onClick = { Prefs.indicator = s; onSave(s) },
+                  colors = ButtonDefaults.buttonColors(containerColor = Green),
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
+              ) { Text("ذخیره تنظیمات", color = Color.Black) }
+          }
+
+          @Composable
+          fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+              Card(
+                  colors = CardDefaults.cardColors(containerColor = Panel),
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+              ) {
+                  Column(Modifier.padding(12.dp)) {
+                      Text(title, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                      Spacer(Modifier.height(6.dp))
+                      content()
+                  }
+              }
+          }
+
+          @Composable
+          fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+              Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                  Text(title, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                  Switch(checked = checked, onCheckedChange = onChange)
+              }
+          }
+
+          @Composable
+          fun NumberRow(title: String, value: Double, onChange: (Double) -> Unit) {
+              var txt by remember(value) { mutableStateOf(value.toString()) }
+              OutlinedTextField(
+                  value = txt, onValueChange = { v -> txt = v; v.toDoubleOrNull()?.let(onChange) },
+                  label = { Text(title) },
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                  textStyle = LocalTextStyle.current.copy(fontSize = 12.sp, color = White)
+              )
+          }
+          EOF
+
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Fix compile error z.34 -> z.second, remove retry loop to catch build failures" || echo "Nothing to commit"
+          git push origin HEAD:main
+
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AliSadeghiTradingPro-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
